@@ -1,0 +1,72 @@
+# SMTP Relay to Office 365 Configuration
+#
+# This application acts as a local SMTP server that relays emails to Office 365
+# using OAuth2 authentication. Configure the settings below for your environment.
+
+server:
+  listen_addr: ":1025"          # Local listening address/port (e.g., :1025, localhost:25)
+  domain: "localhost"           # EHLO/HELO domain advertised to connecting clients
+  max_message_bytes: 10485760   # 10 MiB maximum message size
+
+tls:
+  enabled: true                 # Enable STARTTLS for local SMTP server
+  cert_file: "server.crt"       # TLS certificate file (PEM format)
+  key_file:  "server.key"       # TLS private key file (PEM format)
+  # Note: If cert/key files don't exist, server falls back to plaintext
+  # Generate self-signed cert: openssl req -x509 -newkey rsa:4096 -keyout server.key -out server.crt -days 365 -nodes
+
+accepted_domains:
+  - example.com                 # Only accept emails for these recipient domains
+  - yourdomain.com             # Add your organization's domains here
+  - test.local                  # Remove or modify as needed
+
+# Relay Configuration
+# Choose relay type: "office365" for Office 365 OAuth2, "smtp" for external SMTP
+relay:
+  type: "smtp"  # "office365" or "smtp"
+  
+  # Office 365 Configuration (used when type: "office365")
+  office365:
+    # Azure App Registration credentials
+    client_id: "your-azure-app-client-id"           # Application (client) ID from Azure AD
+    client_secret: "your-azure-app-client-secret"   # Client secret value (not ID)
+    tenant_id: "your-tenant-id-or-common"           # Directory (tenant) ID or "common"
+    
+    # Office 365 account details
+    username: "relay@yourdomain.com"                # Office 365 account for sending emails
+                                                    # Must have SMTP.Send permission granted
+    
+    # SMTP server settings (usually don't change these)
+    host: "smtp.office365.com"                      # Office 365 SMTP server
+    port: "587"                                     # Office 365 SMTP port (with STARTTLS)
+  
+  # External SMTP Configuration (used when type: "smtp")
+  smtp:
+    host: "smtp.yourdomain.com"                       # SMTP server hostname
+    port: "25"                                    # SMTP port (587 for STARTTLS, 465 for SSL/TLS)
+    username: ""                   # SMTP username (empty for no auth)
+    password: ""                      # SMTP password
+    auth_type: "plain"                             # "plain", "login", or "none"
+    use_tls: false                                  # Use TLS/STARTTLS for connection
+    insecure: true                                # Skip certificate verification (not recommended)
+
+logging:
+  level: info                     # Log level: debug, info, warn, error
+                                  # debug: verbose logging including SMTP conversations
+                                  # info: normal operation logs
+                                  # warn: only warnings and errors
+                                  # error: only errors
+  
+  file: "logs/smtp-relay.log"     # Log file path (empty for no file logging)
+  max_size: 10                    # Maximum log file size in MB before rotation
+  max_files: 5                    # Maximum number of rotated log files to keep
+
+# Queue Configuration
+queue:
+  enabled: true                    # Enable email queuing system
+  max_retries: 3                   # Maximum retry attempts before moving to badmail
+  retry_interval: 1                # Base retry interval in minutes (exponential backoff)
+  save_sent_emails: true           # Save sent emails to disk (false = don't save at all)
+  cleanup_sent_after_hours: 24     # Cleanup sent emails after X hours (0 = never)
+  cleanup_sent_after_minutes: 1    # Cleanup sent emails after X minutes (0 = use hours, overrides hours if both set)
+  cleanup_badmail_after_days: 7    # Cleanup badmail after X days (0 = never)
